@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  computer-use-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8010:8010"
+    environment:
+      - DASHSCOPE_API_KEY=${DASHSCOPE_API_KEY}
+      - DOCKER_ENV=true
+      - PYTHONUNBUFFERED=1
+    volumes:
+      # 开发模式：挂载代码目录（便于热更新）
+      - ./:/app
+      # 持久化数据库
+      - computer_use_db:/app/data
+      # 持久化截图
+      - screenshots:/app/screenshots
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8010/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    # 资源限制
+    deploy:
+      resources:
+        limits:
+          cpus: '4.0'
+          memory: 4G
+        reservations:
+          cpus: '2.0'
+          memory: 2G
+
+volumes:
+  computer_use_db:
+  screenshots:

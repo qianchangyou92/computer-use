@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Computer Use Agent - 智能助手</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f0f2f5;
+        }
+        .container {
+            display: flex;
+            gap: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+            height: calc(100vh - 40px);
+        }
+        .sidebar {
+            width: 280px;
+            background: white;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .sidebar-header {
+            padding: 16px;
+            border-bottom: 1px solid #e9ecef;
+            font-weight: bold;
+            background: #f8f9fa;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .history-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+        .history-item {
+            padding: 10px;
+            margin-bottom: 8px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            position: relative;
+        }
+        .history-item:hover { background: #e9ecef; }
+        .history-item.active { background: #007bff; color: white; }
+        .history-item.active .session-time { color: rgba(255,255,255,0.8); }
+        .session-id { font-weight: bold; margin-bottom: 4px; }
+        .session-time { font-size: 11px; color: #888; }
+        .delete-session-btn {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            width: 20px;
+            height: 20px;
+            border: none;
+            background: rgba(220,53,69,0.1);
+            color: #dc3545;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            line-height: 20px;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .history-item:hover .delete-session-btn { opacity: 1; }
+        .delete-session-btn:hover { background: #dc3545; color: white; }
+        .new-session-btn {
+            margin: 16px;
+            padding: 10px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .new-session-btn:hover { background: #218838; }
+        .vnc-panel {
+            flex: 1;
+            background: #1a1a2e;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .vnc-header {
+            padding: 12px 16px;
+            background: #16213e;
+            color: white;
+            font-size: 14px;
+        }
+        .vnc-container {
+            flex: 1;
+            background: #0f3460;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #888;
+            font-size: 14px;
+        }
+        .right-panel { width: 450px; display: flex; flex-direction: column; gap: 20px; }
+        .chat-panel {
+            flex: 2;
+            background: white;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .chat-header {
+            padding: 16px;
+            border-bottom: 1px solid #e9ecef;
+            font-weight: bold;
+            background: #f8f9fa;
+        }
+        .current-session-info {
+            font-size: 12px;
+            color: #666;
+            font-weight: normal;
+            margin-left: 10px;
+        }
+        .messages-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+        .message {
+            margin-bottom: 16px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            max-width: 85%;
+        }
+        .message.user { background: #007bff; color: white; margin-left: auto; }
+        .message.assistant { background: #e9ecef; color: #333; }
+        .message.progress { background: #fff3cd; color: #856404; font-size: 13px; }
+        .message.tool { background: #d4edda; color: #155724; font-size: 13px; font-family: monospace; }
+        .message.error { background: #f8d7da; color: #721c24; font-size: 13px; }
+        .message.stream {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+        .message.stream::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        .typing-cursor {
+            display: inline-block;
+            width: 2px;
+            height: 1em;
+            background: #fff;
+            margin-left: 2px;
+            animation: blink 0.7s infinite;
+            vertical-align: text-bottom;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+        .input-area {
+            display: flex;
+            gap: 10px;
+            padding: 16px;
+            border-top: 1px solid #e9ecef;
+        }
+        .input-area input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .input-area button {
+            padding: 10px 20px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .input-area button:disabled { background: #ccc; cursor: not-allowed; }
+        .file-panel {
+            flex: 1;
+            background: white;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .file-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid #e9ecef;
+            font-weight: bold;
+            background: #f8f9fa;
+        }
+        .file-content {
+            flex: 1;
+            padding: 16px;
+            color: #666;
+            font-size: 13px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <span>📋 会话历史</span>
+            <span id="sessionCount" style="font-size: 12px; color: #888; font-weight: normal;">0 个会话</span>
+        </div>
+        <div class="history-list" id="historyList"></div>
+        <button class="new-session-btn" id="newSessionBtn">➕ 新建会话</button>
+    </div>
+
+    <div class="vnc-panel">
+        <div class="vnc-header">🖥️ 浏览器控制</div>
+        <div class="vnc-container" id="vncContainer">
+            ⚙️ 输入「城市+天气」查询<br>
+            例如：迪拜天气、北京天气、上海天气
+        </div>
+    </div>
+
+    <div class="right-panel">
+        <div class="chat-panel">
+            <div class="chat-header">
+                💬 聊天会话
+                <span class="current-session-info" id="currentSessionInfo">未选择会话</span>
+            </div>
+            <div class="messages-area" id="messagesArea"></div>
+            <div class="input-area">
+                <input type="text" id="messageInput" placeholder="输入「城市+天气」查询天气..." disabled>
+                <button id="sendBtn" disabled>发送</button>
+            </div>
+        </div>
+        <div class="file-panel">
+            <div class="file-header">📁 功能说明</div>
+            <div class="file-content">
+                🌤️ 支持天气查询：<br>
+                • 迪拜天气<br>
+                • 北京天气<br>
+                • 上海天气<br><br>
+                💡 系统会自动：<br>
+                1. 打开浏览器搜索<br>
+                2. 截图保存<br>
+                3. AI 总结天气<br><br>
+                📌 多会话功能：<br>
+                • 点击"新建会话"创建新会话<br>
+                • 点击左侧历史会话切换查看<br>
+                • 悬停会话可删除
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentSessionId = null;
+    let ws = null;
+    let sessions = [];
+    let wsReady = false;
+    let streamingMsgElement = null;
+    let streamingContent = '';
+
+    const historyList = document.getElementById('historyList');
+    const messagesArea = document.getElementById('messagesArea');
+    const messageInput = document.getElementById('messageInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const newSessionBtn = document.getElementById('newSessionBtn');
+    const sessionCount = document.getElementById('sessionCount');
+    const currentSessionInfo = document.getElementById('currentSessionInfo');
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function formatTime(isoString) {
+        const date = new Date(isoString);
+        const now = new Date();
+        const diff = now - date;
+
+        if (diff < 60000) return '刚刚';
+        if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
+        if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
+
+        return date.toLocaleString('zh-CN', {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    }
+
+    function renderHistoryList() {
+        historyList.innerHTML = '';
+        sessions.forEach(session => {
+            const item = document.createElement('div');
+            item.className = 'history-item' + (session.id === currentSessionId ? ' active' : '');
+            item.innerHTML = `
+                <div class="session-id">会话 ${session.id.slice(0, 8)}</div>
+                <div class="session-time">${formatTime(session.created_at)}</div>
+                <button class="delete-session-btn" title="删除此会话" onclick="event.stopPropagation(); deleteSession('${session.id}')">×</button>
+            `;
+            item.onclick = () => switchSession(session.id);
+            historyList.appendChild(item);
+        });
+        sessionCount.textContent = `${sessions.length} 个会话`;
+    }
+
+    async function loadHistorySessions() {
+        try {
+            const res = await fetch('/sessions');
+            const data = await res.json();
+            sessions = data.sessions || [];
+            renderHistoryList();
+        } catch (e) {
+            console.error('加载历史会话失败:', e);
+        }
+    }
+
+    async function createSession() {
+        try {
+            const res = await fetch('/sessions', { method: 'POST' });
+            const data = await res.json();
+
+            sessions.unshift({ id: data.id, created_at: data.created_at });
+            renderHistoryList();
+
+            await switchSession(data.id);
+        } catch (e) {
+            console.error('创建会话失败:', e);
+        }
+    }
+
+    async function switchSession(sessionId) {
+        wsReady = false;
+        messageInput.disabled = true;
+        sendBtn.disabled = true;
+
+        if (ws) {
+            ws.close();
+            ws = null;
+        }
+
+        currentSessionId = sessionId;
+        renderHistoryList();
+        currentSessionInfo.textContent = `会话: ${sessionId.slice(0, 8)}...`;
+
+        messagesArea.innerHTML = '<div style="text-align: center; color: #888; padding: 20px;">加载中...</div>';
+
+        try {
+            const res = await fetch(`/sessions/${sessionId}/messages`);
+            const data = await res.json();
+
+            messagesArea.innerHTML = '';
+            if (data.messages && data.messages.length > 0) {
+                data.messages.forEach(msg => {
+                    addMessage(msg.role, msg.content);
+                });
+            } else {
+                addMessage('system', '✅ 会话已加载，可以开始对话', 'progress');
+            }
+
+            await connectWebSocket(sessionId);
+        } catch (e) {
+            console.error('加载会话消息失败:', e);
+            messagesArea.innerHTML = '<div style="text-align: center; color: #dc3545; padding: 20px;">加载会话失败</div>';
+        }
+    }
+
+    function connectWebSocket(sessionId) {
+        return new Promise((resolve, reject) => {
+            ws = new WebSocket(`ws://localhost:8010/ws/${sessionId}`);
+
+            ws.onopen = () => {
+                console.log('[WS] 连接已建立');
+                wsReady = true;
+                messageInput.disabled = false;
+                sendBtn.disabled = false;
+                resolve();
+            };
+
+            ws.onerror = (error) => {
+                console.error('[WS] 连接错误:', error);
+                wsReady = false;
+                addMessage('system', '❌ WebSocket 连接错误', 'error');
+                reject(error);
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                console.log('[WS] Received message:', data.type, data);
+
+                switch (data.type) {
+                    case 'progress':
+                        // progress消息不覆盖截图区域，只更新聊天消息区域
+                        console.log('[WS] Processing progress:', data.content);
+                        addMessage('system', data.content, 'progress');
+                        break;
+                    case 'stream_start':
+                        // 开始流式消息
+                        if (!streamingMsgElement) {
+                            streamingMsgElement = document.createElement('div');
+                            streamingMsgElement.className = 'message stream';
+                            streamingMsgElement.innerHTML = '<div style="margin-bottom: 4px;"><strong>🤖 助手</strong></div><div class="stream-content"></div><span class="typing-cursor"></span>';
+                            messagesArea.appendChild(streamingMsgElement);
+                            streamingContent = '';
+                        }
+                        break;
+                    case 'stream':
+                        if (!streamingMsgElement) {
+                            streamingMsgElement = document.createElement('div');
+                            streamingMsgElement.className = 'message stream';
+                            streamingMsgElement.innerHTML = '<div style="margin-bottom: 4px;"><strong>🤖 助手</strong></div><div class="stream-content"></div><span class="typing-cursor"></span>';
+                            messagesArea.appendChild(streamingMsgElement);
+                            streamingContent = '';
+                        }
+                        streamingContent += data.content;
+                        const streamContent = streamingMsgElement.querySelector('.stream-content');
+                        streamContent.textContent = streamingContent;
+                        streamingMsgElement.scrollIntoView({ behavior: 'smooth', block: 'end' });
+                        break;
+                    case 'stream_end':
+                        // 结束流式消息
+                        if (streamingMsgElement) {
+                            const finalContent = streamingMsgElement.querySelector('.stream-content');
+                            const cursor = streamingMsgElement.querySelector('.typing-cursor');
+                            if (cursor) cursor.remove();
+                            finalContent.textContent = streamingContent;
+                            streamingMsgElement.classList.remove('stream');
+                            streamingMsgElement = null;
+                            streamingContent = '';
+                        }
+                        addMessage('system', '✅ ' + data.content, 'progress');
+                        messageInput.disabled = false;
+                        sendBtn.disabled = false;
+                        break;
+                    case 'screenshot':
+                        console.log('[WS] Processing screenshot:', data.content);
+                        showScreenshot(data.content);
+                        break;
+                    case 'answer':
+                        addMessage('assistant', data.content);
+                        const screenshotMatch = data.content.match(/weather_[^.]+\.png/);
+                        if (screenshotMatch) {
+                            showScreenshot(screenshotMatch[0]);
+                        }
+                        break;
+                    case 'user_message':
+                        addMessage('user', data.content);
+                        messageInput.disabled = true;
+                        sendBtn.disabled = true;
+                        break;
+                }
+            };
+
+            ws.onclose = () => {
+                console.log('[WS] 连接已关闭');
+                wsReady = false;
+                messageInput.disabled = true;
+                sendBtn.disabled = true;
+            };
+        });
+    }
+
+    async function deleteSession(sessionId) {
+        if (!confirm('确定要删除这个会话吗？')) return;
+
+        try {
+            await fetch(`/sessions/${sessionId}`, { method: 'DELETE' });
+
+            sessions = sessions.filter(s => s.id !== sessionId);
+            renderHistoryList();
+
+            if (currentSessionId === sessionId) {
+                if (sessions.length > 0) {
+                    await switchSession(sessions[0].id);
+                } else {
+                    currentSessionId = null;
+                    messagesArea.innerHTML = '<div style="text-align: center; color: #888; padding: 20px;">暂无会话，请点击"新建会话"开始</div>';
+                    currentSessionInfo.textContent = '未选择会话';
+                    if (ws) ws.close();
+                    ws = null;
+                    wsReady = false;
+                }
+            }
+        } catch (e) {
+            console.error('删除会话失败:', e);
+        }
+    }
+
+    function addMessage(role, content, type = 'text') {
+        const msgDiv = document.createElement('div');
+        if (type === 'progress') msgDiv.className = 'message progress';
+        else if (type === 'tool') msgDiv.className = 'message tool';
+        else if (type === 'error') msgDiv.className = 'message error';
+        else msgDiv.className = `message ${role}`;
+
+        const roleName = role === 'user' ? '👤 用户' : (role === 'assistant' ? '🤖 助手' : '⚙️ 系统');
+        msgDiv.innerHTML = `<div style="margin-bottom: 4px;"><strong>${roleName}</strong></div><div>${escapeHtml(content)}</div>`;
+        messagesArea.appendChild(msgDiv);
+        msgDiv.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+
+    function updateVncContainer(message) {
+        console.log('[UI] updateVncContainer called:', message);
+        const vncContainer = document.getElementById('vncContainer');
+        console.log('[UI] vncContainer element:', vncContainer);
+        console.log('[UI] vncContainer innerHTML before:', vncContainer.innerHTML);
+        vncContainer.innerHTML = `<div style="text-align: center; padding: 20px; color: #aaa;">${message}</div>`;
+        console.log('[UI] vncContainer innerHTML after:', vncContainer.innerHTML);
+    }
+
+    function showScreenshot(filename) {
+        console.log('[UI] showScreenshot called:', filename);
+        const vncContainer = document.getElementById('vncContainer');
+        console.log('[UI] vncContainer element:', vncContainer);
+        console.log('[UI] vncContainer innerHTML before:', vncContainer.innerHTML);
+        const timestamp = new Date().getTime();
+        const newHTML = `
+            <div style="text-align: center; padding: 20px;">
+                <div style="margin-bottom: 15px; color: #fff; font-size: 16px;">📸 搜索结果截图</div>
+                <img src="/screenshot/${filename}?t=${timestamp}"
+                     alt="天气截图"
+                     style="max-width: 100%; max-height: 70vh; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.4);" />
+            </div>
+        `;
+        vncContainer.innerHTML = newHTML;
+        console.log('[UI] vncContainer innerHTML after:', vncContainer.innerHTML);
+    }
+
+    async function sendMessage() {
+        const text = messageInput.value.trim();
+        if (!text) return;
+
+        if (!currentSessionId) {
+            addMessage('system', '⚠️ 请先选择一个会话或创建新会话', 'progress');
+            return;
+        }
+
+        if (!ws || !wsReady || ws.readyState !== WebSocket.OPEN) {
+            addMessage('system', '⚠️ 连接未就绪，请稍候...', 'progress');
+            return;
+        }
+
+        ws.send(JSON.stringify({ message: text }));
+        messageInput.value = '';
+    }
+
+    newSessionBtn.onclick = createSession;
+    sendBtn.onclick = sendMessage;
+    messageInput.onkeypress = (e) => { if (e.key === 'Enter') sendMessage(); };
+
+    window.onload = async () => {
+        await loadHistorySessions();
+        if (sessions.length > 0) {
+            messagesArea.innerHTML = '<div style="text-align: center; color: #888; padding: 20px;">请从左侧选择一个会话<br>或点击"新建会话"开始新对话</div>';
+            messageInput.disabled = true;
+            sendBtn.disabled = true;
+        } else {
+            messagesArea.innerHTML = '<div style="text-align: center; color: #888; padding: 20px;">暂无会话，请点击"新建会话"开始</div>';
+        }
+    };
+</script>
+</body>
+</html>
